@@ -20,13 +20,8 @@ const FormPreview: React.FC<FormPreviewProps> = ({ data, scoreReportUrl }) => {
 
   /**
    * 關鍵修正：PDF 物理佈局參數
-   * 使用絕對像素 (px) 強制鎖定，確保 html2canvas 擷取時不會受視窗縮放影響
+   * 首欄寬度設定為 180px 以保護「外語證照項目」文字
    */
-  const PAGE_WIDTH_PX = 794; // A4 96dpi 寬度
-  const CONTAINER_PADDING = 40;
-  const TABLE_WIDTH = 714;   // 扣除左右 padding 後的精確寬度
-  
-  // 首欄寬度必須足夠大且絕對固定
   const FIRST_COL_WIDTH = '180px'; 
   const DATA_COL_WIDTH = '106px';
 
@@ -93,7 +88,7 @@ const FormPreview: React.FC<FormPreviewProps> = ({ data, scoreReportUrl }) => {
           </tbody>
         </table>
 
-        {/* 獎勵對照表 - 這裡採取最嚴格的寬度限制 */}
+        {/* 獎勵對照表 - 強制保護首欄 */}
         <div className="mb-4">
           <table className="border-collapse border border-black text-[9px]" style={{ width: '100%', tableLayout: 'fixed' }}>
             <thead>
@@ -221,33 +216,42 @@ const FormPreview: React.FC<FormPreviewProps> = ({ data, scoreReportUrl }) => {
           )}
         </div>
 
-        {/* --- 實體簽核專用區塊 --- */}
-        <div className="mt-auto border-2 border-black flex w-full" style={{ height: '45mm', minHeight: '45mm' }}>
-          <div className="flex-1 flex flex-col border-r-2 border-black">
+        {/* --- 實體簽核區塊：嚴格符合身高 ≥ 3.5cm, 寬度 ≥ 6cm --- */}
+        <div 
+          className="mt-auto border-2 border-black flex w-full" 
+          style={{ 
+            height: '45mm',      // 4.5公分，符合 ≥ 3.5cm 要求
+            minHeight: '45mm', 
+            tableLayout: 'fixed' 
+          }}
+        >
+          {/* A4寬度180mm / 3 = 每個區塊 60mm (即 6公分)，完全符合要求 */}
+          <div className="flex-1 flex flex-col border-r-2 border-black" style={{ width: '60mm' }}>
             <div className="bg-gray-100 border-b-2 border-black text-center py-2 font-bold text-[13px]">
               指導老師（簽章）
             </div>
-            <div className="flex-1 relative bg-white">
+            <div className="flex-1 relative bg-white flex items-center justify-center">
+              {/* 中央空白區域供手寫簽名或蓋章 */}
               <div className="absolute bottom-2 left-0 right-0 text-center text-[10px] text-gray-400">
                 年      月      日
               </div>
             </div>
           </div>
-          <div className="flex-1 flex flex-col border-r-2 border-black">
+          <div className="flex-1 flex flex-col border-r-2 border-black" style={{ width: '60mm' }}>
             <div className="bg-gray-100 border-b-2 border-black text-center py-2 font-bold text-[13px]">
               承辦人員（簽章）
             </div>
-            <div className="flex-1 relative bg-white">
+            <div className="flex-1 relative bg-white flex items-center justify-center">
               <div className="absolute bottom-2 left-0 right-0 text-center text-[10px] text-gray-400">
                 年      月      日
               </div>
             </div>
           </div>
-          <div className="flex-1 flex flex-col">
+          <div className="flex-1 flex flex-col" style={{ width: '60mm' }}>
             <div className="bg-gray-100 border-b-2 border-black text-center py-2 font-bold text-[13px]">
               中心主任（簽章）
             </div>
-            <div className="flex-1 relative bg-white">
+            <div className="flex-1 relative bg-white flex items-center justify-center">
               <div className="absolute bottom-2 left-0 right-0 text-center text-[10px] text-gray-400">
                 年      月      日
               </div>
