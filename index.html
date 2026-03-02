@@ -27,6 +27,91 @@
         to { opacity: 1; transform: translateY(0); }
       }
       .shadow-up { box-shadow: 0 -4px 6px -1px rgb(0 0 0 / 0.1), 0 -2px 4px -2px rgb(0 0 0 / 0.1); }
+      
+      /* ===== CEF table: print-safe, pixel-perfect ===== */
+      .cef-table {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        /* 外框：2px */
+        border: 2px solid #000;
+        box-sizing: border-box;
+      }
+
+      .cef-table th,
+      .cef-table td {
+        /* 內線：1px */
+        border: 1px solid #000;
+        padding: 4px 6px;
+        box-sizing: border-box;
+        vertical-align: middle;
+        /* 不換行：避免某格換行造成列高不同，看起來像歪 */
+        white-space: nowrap;
+      }
+
+      /* Header */
+      .cef-th {
+        text-align: center;
+        font-weight: 700;
+        font-size: 9px;
+        background: #f3f4f6;
+      }
+
+      .cef-th-small {
+        font-size: 8px;
+      }
+
+      .cef-th-left {
+        text-align: center;
+      }
+
+      /* Body */
+      .cef-td {
+        font-size: 9px;
+      }
+
+      .cef-td-left {
+        text-align: left;
+        padding-left: 8px;
+        background: #f9fafb;
+      }
+
+      .cef-td-center {
+        text-align: center;
+      }
+
+      .cef-td-bold {
+        font-weight: 700;
+      }
+
+      .cef-td-muted {
+        color: #6b7280;
+      }
+
+      /* 讓 L110/R115 這類字串更整齊 */
+      .cef-td-mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      }
+
+      /* 列印：移除灰底（灰底有時會造成視覺邊界偏差） */
+      @media print {
+        .cef-th {
+          background: transparent !important;
+        }
+        .cef-td-left {
+          background: transparent !important;
+        }
+      }
+
+      .page-container {
+        box-sizing: border-box;
+        flex-shrink: 0;
+      }
+      @media print {
+        .page-break {
+          page-break-before: always;
+        }
+      }
     </style>
   <script type="importmap">
 {
@@ -39,7 +124,6 @@
   }
 }
 </script>
-<link rel="stylesheet" href="/index.css">
 </head>
   <body class="bg-slate-50 text-slate-900">
     <div id="root"></div>
