@@ -261,7 +261,7 @@ const FormPreview: React.FC<FormPreviewProps> = ({ data, scoreReportUrl }) => {
         
         <div className="flex justify-between items-end mt-4 text-[10px] text-gray-400 font-medium border-t border-gray-100 pt-2">
            <div>頁碼：1 / 3</div>
-           <div>© 2025 RITA ZHONG</div>
+           <div>© {new Date().getFullYear()} RITA ZHONG</div>
         </div>
       </div>
 
@@ -292,7 +292,7 @@ const FormPreview: React.FC<FormPreviewProps> = ({ data, scoreReportUrl }) => {
         </div>
         <div className="flex justify-between items-end mt-auto text-[10px] text-gray-400 font-medium border-t border-gray-100 pt-2">
            <div>頁碼：2 / 3</div>
-           <div>© 2025 RITA ZHONG</div>
+           <div>© {new Date().getFullYear()} RITA ZHONG</div>
         </div>
       </div>
 
@@ -317,7 +317,7 @@ const FormPreview: React.FC<FormPreviewProps> = ({ data, scoreReportUrl }) => {
                    <p className="text-lg">申請人親筆簽名：_________________________</p>
                 </div>
                 <div className="flex justify-end items-end">
-                   <p className="text-lg font-medium">日期：2025 年 ____ 月 ____ 日</p>
+                   <p className="text-lg font-medium">日期：{data.year || new Date().getFullYear()} 年 ____ 月 ____ 日</p>
                 </div>
              </div>
           </div>
@@ -330,7 +330,7 @@ const FormPreview: React.FC<FormPreviewProps> = ({ data, scoreReportUrl }) => {
 
         <div className="flex justify-between items-end mt-auto text-[10px] text-gray-400 font-medium border-t border-gray-100 pt-2">
            <div>頁碼：3 / 3</div>
-           <div>© 2025 RITA ZHONG</div>
+           <div>© {new Date().getFullYear()} RITA ZHONG</div>
         </div>
       </div>
     </div>
