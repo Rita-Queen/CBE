@@ -154,46 +154,85 @@ const App: React.FC = () => {
     }
   };
 
+  const A4 = { w: 595.28, h: 841.89 };
+  const A4_RATIO = A4.w / A4.h;
+
+  function cropCanvasToA4(canvas: HTMLCanvasElement) {
+    const srcW = canvas.width;
+    const srcH = canvas.height;
+    const srcRatio = srcW / srcH;
+
+    let cropW = srcW;
+    let cropH = srcH;
+    let sx = 0;
+    let sy = 0;
+
+    if (srcRatio > A4_RATIO) {
+      cropW = Math.round(srcH * A4_RATIO);
+      sx = Math.round((srcW - cropW) / 2);
+    } else if (srcRatio < A4_RATIO) {
+      cropH = Math.round(srcW / A4_RATIO);
+      sy = Math.round((srcH - cropH) / 2);
+    }
+
+    const out = document.createElement('canvas');
+    out.width = cropW;
+    out.height = cropH;
+    const ctx = out.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(canvas, sx, sy, cropW, cropH, 0, 0, cropW, cropH);
+    return out;
+  }
+
   const generatePDF = async (shouldDownload = false) => {
     if (!printContainerRef.current || !scoreReportFile) return;
-    
+
     setIsGenerating(true);
     try {
       const { PDFDocument } = PDFLib;
       const finalPdf = await PDFDocument.create();
 
-      // 共用 html2canvas 設定，確保首欄不被擠壓
+      // （可選）讓截圖用 container 走 px 版面，超穩
+      printContainerRef.current.classList.add('capture-root');
+
       const h2cOptions = {
-        scale: 3,             // 提高解析度
+        scale: 3,
         useCORS: true,
         logging: false,
         backgroundColor: '#ffffff',
-        windowWidth: 1200,    // 關鍵：固定虛擬視窗寬度，防止響應式佈局重新計算表格欄寬
+        windowWidth: 1200,
+        windowHeight: 1700,
+        removeContainer: true,
+        imageTimeout: 15000,
       };
 
-      // 1. Capture Page 1 (Form)
+      // 1) Page 1
       const page1El = printContainerRef.current.querySelector('.form-page-1') as HTMLElement;
-      const canvas1 = await html2canvas(page1El, h2cOptions);
-      const imgData1 = canvas1.toDataURL('image/jpeg', 0.95);
-      const page1 = finalPdf.addPage([595.28, 841.89]);
-      const image1 = await finalPdf.embedJpg(imgData1);
-      page1.drawImage(image1, { x: 0, y: 0, width: 595.28, height: 841.89 });
+      const canvas1Raw = await html2canvas(page1El, h2cOptions);
+      const canvas1 = cropCanvasToA4(canvas1Raw);
 
-      // 2. Embed uploaded Certificate PDF
+      const imgData1 = canvas1.toDataURL('image/png'); // ✅ PNG
+      const pdfPage1 = finalPdf.addPage([A4.w, A4.h]);
+      const image1 = await finalPdf.embedPng(imgData1);
+      pdfPage1.drawImage(image1, { x: 0, y: 0, width: A4.w, height: A4.h });
+
+      // 2) Attach uploaded PDF (原樣複製，這段你本來就對)
       const attachmentBytes = await scoreReportFile.arrayBuffer();
       const attachmentPdf = await PDFDocument.load(attachmentBytes);
       const copiedPages = await finalPdf.copyPages(attachmentPdf, attachmentPdf.getPageIndices());
       copiedPages.forEach((page: any) => finalPdf.addPage(page));
 
-      // 3. Capture Page 3 (Affidavit)
+      // 3) Page 3
       const page3El = printContainerRef.current.querySelector('.form-page-3') as HTMLElement;
-      const canvas3 = await html2canvas(page3El, h2cOptions);
-      const imgData3 = canvas3.toDataURL('image/jpeg', 0.95);
-      const page3 = finalPdf.addPage([595.28, 841.89]);
-      const image3 = await finalPdf.embedJpg(imgData3);
-      page3.drawImage(image3, { x: 0, y: 0, width: 595.28, height: 841.89 });
+      const canvas3Raw = await html2canvas(page3El, h2cOptions);
+      const canvas3 = cropCanvasToA4(canvas3Raw);
 
-      // Finalize PDF
+      const imgData3 = canvas3.toDataURL('image/png'); // ✅ PNG
+      const pdfPage3 = finalPdf.addPage([A4.w, A4.h]);
+      const image3 = await finalPdf.embedPng(imgData3);
+      pdfPage3.drawImage(image3, { x: 0, y: 0, width: A4.w, height: A4.h });
+
+      // 收尾
       const pdfBytes = await finalPdf.save();
       const blob = new Blob([pdfBytes], { type: 'application/pdf' });
       const pdfUrl = URL.createObjectURL(blob);
@@ -213,8 +252,14 @@ const App: React.FC = () => {
       console.error('PDF Generation Error:', error);
       alert('產生失敗，請檢查網路連接或檔案內容。');
     } finally {
+      // （可選）移除截圖 class
+      printContainerRef.current?.classList.remove('capture-root');
       setIsGenerating(false);
     }
+  };
+
+  const downloadVectorPDF = () => {
+    window.print();
   };
 
   const togglePreview = () => {
@@ -466,6 +511,13 @@ const App: React.FC = () => {
                 >
                   {isGenerating ? <Loader2 className="animate-spin" size={24}/> : <Download size={24} />}
                   下載實體 PDF 檔案
+                </button>
+                <button 
+                  onClick={downloadVectorPDF}
+                  className="bg-emerald-600 text-white px-8 py-4 rounded-full font-bold hover:bg-emerald-700 shadow-xl flex items-center gap-2 transform hover:scale-105 active:scale-95"
+                >
+                  <FileText size={24} />
+                  瀏覽器列印 (向量版)
                 </button>
               </div>
             </div>
