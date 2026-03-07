@@ -7,20 +7,42 @@
     <title>明新科技大學學生外語證照獎勵申請系統</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <!-- PDF 產生核心庫 -->
-    <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
-    <script src="https://unpkg.com/html2canvas/dist/html2canvas.min.js"></script>
     <style>
       body {
         font-family: 'Noto Sans TC', sans-serif;
       }
-      @media print {
-        @page { size: A4; margin: 0; }
-        html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        body { background: white; margin: 0; padding: 0; }
-        .no-print { display: none !important; }
-        .print-only { display: block !important; }
+      @page {
+        size: A4;
+        margin: 0;
       }
+
+      @media print {
+        .no-print { display: none !important; }
+        html, body {
+         background: #fff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        margin: 0 !important; 
+        padding: 0 !important;
+        }
+        .page-container { 
+          page-break-inside: avoid;
+          overflow: visible !important; 
+          }
+        .page-break {
+          page-break-before: always;
+        }
+        .cef-th {
+        background: transparent !important;
+        }
+        .cef-td-left {
+        background: transparent !important;
+        }
+        .form-page-2 .overflow-hidden { overflow: visible !important; }
+         * { -webkit-font-smoothing: antialiased; }
+         .shadow-2xl { box-shadow: none !important; }
+         }
+
       .print-only { display: none; }
       .animate-in { animation: fadeIn 0.5s ease-out; }
       @keyframes fadeIn {
@@ -29,28 +51,17 @@
       }
       .shadow-up { box-shadow: 0 -4px 6px -1px rgb(0 0 0 / 0.1), 0 -2px 4px -2px rgb(0 0 0 / 0.1); }
       
-      /* ===== CEF table: print-safe, pixel-perfect ===== */
-      .cef-table {
-        width: 100%;
-        table-layout: fixed;
-        border-collapse: collapse;
-        /* 外框：2px */
-        border: 2px solid #000;
+      .page-container {
         box-sizing: border-box;
+        flex-shrink: 0;
       }
 
-      .cef-table th,
-      .cef-table td {
-        /* 內線：1px */
-        border: 1px solid #000;
-        padding: 4px 6px;
-        box-sizing: border-box;
-        vertical-align: middle;
-        /* 不換行：避免某格換行造成列高不同，看起來像歪 */
-        white-space: nowrap;
+      .capture-root .page-container {
+        width: 794px !important;
+        height: 1122px !important;
       }
 
-      /* Header */
+    /* Header */
       .cef-th {
         text-align: center;
         font-weight: 700;
@@ -71,14 +82,19 @@
         font-size: 9px;
       }
 
+      /* 首欄不換行 */
       .cef-td-left {
         text-align: left;
         padding-left: 8px;
         background: #f9fafb;
+        white-space: nowrap;
       }
 
+      /* ✅ 資料欄允許換行，避免字被線壓 */
       .cef-td-center {
         text-align: center;
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
 
       .cef-td-bold {
@@ -93,31 +109,153 @@
       .cef-td-mono {
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
       }
+      
+/* ===== CEF table: canvas-safe (avoid border merge artifacts) ===== */
+.cef-table{
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 2px solid #000;
+  box-sizing: border-box;
+}
 
-      /* 列印：移除灰底（灰底有時會造成視覺邊界偏差） */
-      @media print {
-        .cef-th {
-          background: transparent !important;
-        }
-        .cef-td-left {
-          background: transparent !important;
-        }
-      }
+.cef-table th,
+.cef-table td{
+  border-right: 1px solid #000;
+  border-bottom: 1px solid #000;
+  vertical-align: middle;
+  padding: 6px 6px;
+  line-height: 1.25;
+  box-sizing: border-box;
+  overflow: visible;
+  word-break: break-word;
+  hyphens: auto;
+  background: #fff;
+}
 
-      .page-container {
-        box-sizing: border-box;
-        flex-shrink: 0;
-      }
-      @media print {
-        .page-break {
-          page-break-before: always;
-        }
-      }
+.cef-table th:last-child,
+.cef-table td:last-child{
+  border-right: none;
+}
 
-      .capture-root .page-container {
-        width: 794px !important;
-        height: 1123px !important;
-      }
+.cef-table thead th {
+  font-weight: 700;
+}
+
+.cef-table tr:last-child td{
+  border-bottom: none;
+}
+
+
+/* ===== Certificate block: compact & print-stable ===== */
+/* ===== Certificate block ===== */
+.cert-block{
+  box-sizing: border-box;
+  padding: 10px !important;
+}
+
+.cert-block .section-divider{
+  border-bottom: 1px solid #000;
+  padding-bottom: 8px !important;
+  margin-bottom: 8px !important;
+}
+
+.cert-block .section-divider-top{
+  border-top: 1px solid #000;
+  padding-top: 8px !important;
+  margin-top: 8px !important;
+}
+
+/* ✅ 每列完全對齊 */
+.cert-block .chk-row{
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  line-height: 1;
+}
+
+/* ✅ 方框 */
+.cert-block .chk-box{
+  width: 12px;
+  height: 12px;
+  border: 1px solid #000;
+  background: #fff;
+  box-sizing: border-box;
+  flex: 0 0 12px;
+  display: block;
+}
+
+/* ✅ 選取 = 黑框 */
+.cert-block .chk-selected{
+  background: #000;
+}
+
+/* ✅ 文字跟框垂直完全對齊 */
+.cert-block .chk-label{
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+/* ✅ 測驗細節：純文字 */
+.cert-block .detail-row{
+  font-size: 10px !important;
+  line-height: 1.2 !important;
+}
+
+.cert-block .detail-value{
+  display: inline-block;
+  min-width: 60px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* 獎助金字級 */
+.cert-block .award-grid{
+  font-size: 10px !important;
+  line-height: 1.2 !important;
+}
+
+/* 總補助額 */
+.subsidy-line{
+  display: block;
+  font-size: 10px !important;
+  line-height: 1.35 !important;
+  padding: 4px 0 10px 0 !important;
+  margin-top: 6px;
+  box-sizing: border-box;
+}
+
+.cert-block .chk-box.is-checked{
+  background: #000;
+}
+
+.cert-block .chk-mark{
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -54%);
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 700;
+  color: #fff;
+  pointer-events: none;
+}
+
+/* 測驗細節底線 */
+.cert-block .underline-safe{
+  border-bottom: 1px solid #000;
+  padding: 0 6px 1px 6px !important;
+  display: inline-block;
+  min-width: 60px !important;
+  text-align: center;
+  font-weight: 700;
+  line-height: 1.15 !important;
+}
+
     </style>
   <script type="importmap">
 {
