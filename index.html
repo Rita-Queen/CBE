@@ -213,20 +213,34 @@
   line-height: 1.2;
 }
 
-/* 獎助金字級 */
 .cert-block .award-grid{
   font-size: 10px !important;
-  line-height: 1.2 !important;
+  line-height: 1 !important;
 }
 
-/* 總補助額 */
 .subsidy-line{
-  display: block;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 20px;
   font-size: 10px !important;
-  line-height: 1.35 !important;
-  padding: 4px 0 10px 0 !important;
-  margin-top: 6px;
+  line-height: 1.2 !important;
+  padding: 2px 0 4px 0 !important;
+  margin-top: 4px;
   box-sizing: border-box;
+}
+
+.subsidy-head{
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.subsidy-body{
+  display: inline;
+  white-space: normal;
 }
 
 .cert-block .chk-box.is-checked{

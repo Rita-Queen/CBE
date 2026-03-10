@@ -1,56 +1,38 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { FormData, EXAM_OPTIONS, CEF_LEVELS } from './types';
 import FormPreview from './components/FormPreview';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI } from "@google/genai";
 import { PDFDocument } from 'pdf-lib';
 import html2canvas from 'html2canvas';
 import {
-  FileText,
-  Download,
-  User,
-  BookOpen,
-  CreditCard,
-  Mail,
-  CheckCircle2,
-  FileUp,
-  AlertCircle,
-  X,
-  Calculator,
-  Info,
-  ArrowLeft,
-  FileCheck,
-  Save,
-  RotateCcw,
-  Sparkles,
-  Loader2,
+  FileText, Download, User, BookOpen, CreditCard, Mail,
+  CheckCircle2, FileUp, AlertCircle, X, Calculator, Info,
+  ArrowLeft, FileCheck, Save, RotateCcw, Sparkles, Loader2
 } from 'lucide-react';
 
 const STORAGE_KEY = 'must_subsidy_form_draft';
 
 // ===== PDF constants =====
-const PDF_PAGE = { w: 595, h: 842 }; // A4 @ 72dpi
-const CAPTURE_PAGE = { w: 794, h: 1122 }; // A4 @ 96dpi
+const PDF_PAGE = { w: 595, h: 842 };      // A4 @ 72dpi (整數)
+const CAPTURE_PAGE = { w: 794, h: 1122 }; // A4 @ 96dpi（你的 page-container 實際尺寸）
 
 // ===== utils =====
 const withTimeout = async <T,>(p: Promise<T>, ms: number, label: string) => {
-  let t: ReturnType<typeof setTimeout>;
+  let t: any;
   const timeout = new Promise<never>((_, reject) => {
     t = setTimeout(() => reject(new Error(`${label} timeout after ${ms}ms`)), ms);
   });
   try {
     return await Promise.race([p, timeout]);
   } finally {
-    clearTimeout(t!);
+    clearTimeout(t);
   }
 };
 
 const canvasToPngBytes = async (canvas: HTMLCanvasElement) => {
   return await new Promise<Uint8Array>((resolve, reject) => {
     canvas.toBlob(async (blob) => {
-      if (!blob) {
-        reject(new Error('canvas.toBlob() failed'));
-        return;
-      }
+      if (!blob) return reject(new Error('canvas.toBlob() failed'));
       const ab = await blob.arrayBuffer();
       resolve(new Uint8Array(ab));
     }, 'image/png');
@@ -60,6 +42,7 @@ const canvasToPngBytes = async (canvas: HTMLCanvasElement) => {
 const downloadBlob = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob);
 
+  // ① 先試 download
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
@@ -68,15 +51,14 @@ const downloadBlob = (blob: Blob, filename: string) => {
   a.click();
   document.body.removeChild(a);
 
+  // ② fallback：若環境擋 download，至少開新分頁讓使用者手動另存
   setTimeout(() => {
     try {
       window.open(url, '_blank', 'noopener,noreferrer');
-    } catch (_) {
-      // ignore
-    }
+    } catch (_) { }
   }, 300);
 
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 };
 
 const App: React.FC = () => {
@@ -97,7 +79,7 @@ const App: React.FC = () => {
     registrationFee: '',
     selectedCefLevel: 'none',
     advisorSignatureRequired: false,
-    scoreReportFilename: '',
+    scoreReportFilename: ''
   });
 
   const [scoreReportFile, setScoreReportFile] = useState<File | null>(null);
@@ -111,16 +93,8 @@ const App: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const printContainerRef = useRef<HTMLDivElement>(null);
 
-  const subsidyFromFee =
-    formData.selectedExam === '培力英檢(BESTEP)'
-      ? 0
-      : formData.registrationFee
-        ? Math.floor(parseInt(formData.registrationFee, 10) / 2)
-        : 0;
-
-  const subsidyFromLevel =
-    CEF_LEVELS.find((l) => l.id === formData.selectedCefLevel)?.amount || 0;
-
+  const subsidyFromFee = formData.registrationFee ? Math.floor(parseInt(formData.registrationFee) / 2) : 0;
+  const subsidyFromLevel = CEF_LEVELS.find(l => l.id === formData.selectedCefLevel)?.amount || 0;
   const totalSubsidy = subsidyFromFee + subsidyFromLevel;
 
   useEffect(() => {
@@ -128,7 +102,7 @@ const App: React.FC = () => {
     if (savedDraft) {
       try {
         const parsed = JSON.parse(savedDraft);
-        setFormData((prev) => ({ ...prev, ...parsed, scoreReportFilename: '' }));
+        setFormData(prev => ({ ...prev, ...parsed, scoreReportFilename: '' }));
       } catch (e) {
         console.error('Failed to parse draft', e);
       }
@@ -151,14 +125,6 @@ const App: React.FC = () => {
     }, 500);
   };
 
-  const clearFile = () => {
-    if (scoreReportUrl) URL.revokeObjectURL(scoreReportUrl);
-    setScoreReportFile(null);
-    setScoreReportUrl('');
-    setFormData((prev) => ({ ...prev, scoreReportFilename: '' }));
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
   const clearForm = () => {
     if (window.confirm('確定要清除所有填寫內容與暫存草稿嗎？')) {
       localStorage.removeItem(STORAGE_KEY);
@@ -179,13 +145,14 @@ const App: React.FC = () => {
         registrationFee: '',
         selectedCefLevel: 'none',
         advisorSignatureRequired: false,
-        scoreReportFilename: '',
+        scoreReportFilename: ''
       });
       clearFile();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
+  // ✅ 修正版 PDF 產生：capture 794x1122，再縮到 PDF 595x842 + fallback 下載
   const generatePDF = async () => {
     if (!printContainerRef.current) {
       alert('找不到列印容器，請重新整理頁面。');
@@ -195,6 +162,7 @@ const App: React.FC = () => {
     setIsGenerating(true);
 
     try {
+      // 等字體載入完（避免跑版/卡住）
       if ((document as any).fonts?.ready) {
         await (document as any).fonts.ready;
       }
@@ -206,14 +174,15 @@ const App: React.FC = () => {
         const element = container.querySelector(selector) as HTMLElement | null;
         if (!element) throw new Error(`Element not found: ${selector}`);
 
+        console.time(`capture ${selector}`);
+        console.log('[PDF] start capture:', selector);
+
         const canvas = await withTimeout(
           html2canvas(element, {
             scale: 2,
             useCORS: true,
             logging: false,
             backgroundColor: '#ffffff',
-            width: CAPTURE_PAGE.w,
-            height: CAPTURE_PAGE.h,
             windowWidth: CAPTURE_PAGE.w,
             windowHeight: CAPTURE_PAGE.h,
             scrollX: 0,
@@ -227,29 +196,23 @@ const App: React.FC = () => {
                 page.style.boxSizing = 'border-box';
                 page.style.transform = 'none';
                 page.style.overflow = 'visible';
-                page.style.background = '#ffffff';
               });
 
               clonedDoc.querySelectorAll('.shadow-2xl').forEach((n) => {
                 (n as HTMLElement).style.boxShadow = 'none';
               });
 
-              const body = clonedDoc.body as HTMLBodyElement;
-              const html = clonedDoc.documentElement as HTMLElement;
-              body.style.background = '#ffffff';
-              html.style.background = '#ffffff';
+              (clonedDoc.body as any).style.background = '#fff';
             },
           }),
-          60000,
+          60_000,
           `html2canvas(${selector})`
         );
 
-        const pngBytes = await withTimeout(
-          canvasToPngBytes(canvas),
-          10000,
-          `canvasToPngBytes(${selector})`
-        );
+        console.log('[PDF] got canvas:', selector, canvas.width, canvas.height);
+        console.timeEnd(`capture ${selector}`);
 
+        const pngBytes = await withTimeout(canvasToPngBytes(canvas), 10_000, `canvasToPngBytes(${selector})`);
         const img = await pdfDoc.embedPng(pngBytes);
 
         const page = pdfDoc.addPage([PDF_PAGE.w, PDF_PAGE.h]);
@@ -261,41 +224,46 @@ const App: React.FC = () => {
         });
       };
 
+      // Page 1
+      console.log('[PDF] page1 start');
       await addPageFromElement('.form-page-1');
+      console.log('[PDF] page1 done');
 
+      // Page 2: 成績單 PDF 原樣合併；沒上傳就截圖附件頁
+      console.log('[PDF] page2 start');
       if (scoreReportFile && scoreReportFile.type === 'application/pdf') {
-        const attachmentBytes = await withTimeout(
-          scoreReportFile.arrayBuffer(),
-          20000,
-          'scoreReportFile.arrayBuffer'
-        );
-        const attachmentDoc = await withTimeout(
-          PDFDocument.load(attachmentBytes),
-          20000,
-          'PDFDocument.load(attachment)'
-        );
-        const copiedPages = await withTimeout(
-          pdfDoc.copyPages(attachmentDoc, attachmentDoc.getPageIndices()),
-          20000,
-          'pdfDoc.copyPages(attachment)'
-        );
+        const attachmentBytes = await withTimeout(scoreReportFile.arrayBuffer(), 20_000, 'scoreReportFile.arrayBuffer') as ArrayBuffer;
+        const attachmentDoc = await withTimeout(PDFDocument.load(attachmentBytes), 20_000, 'PDFDocument.load(attachment)');
+        const indices = attachmentDoc.getPageIndices();
+        const copiedPages = await withTimeout(pdfDoc.copyPages(attachmentDoc, indices), 20_000, 'pdfDoc.copyPages(attachment)');
         copiedPages.forEach((p) => pdfDoc.addPage(p));
+        console.log('[PDF] page2 merged attachment pages:', copiedPages.length);
       } else {
         await addPageFromElement('.form-page-2');
+        console.log('[PDF] page2 captured fallback');
       }
+      console.log('[PDF] page2 done');
 
+      // Page 3
+      console.log('[PDF] page3 start');
       await addPageFromElement('.form-page-3');
+      console.log('[PDF] page3 done');
 
-      const pdfBytes = await withTimeout(pdfDoc.save(), 30000, 'pdfDoc.save');
+      // Save & download
+      console.log('[PDF] saving...');
+      const pdfBytes = await withTimeout(pdfDoc.save(), 30_000, 'pdfDoc.save');
+      console.log('[PDF] saved bytes:', pdfBytes.length);
+
       const blob = new Blob([pdfBytes], { type: 'application/pdf' });
       const filename = `${formData.studentId || ''}_${formData.studentName || '未命名'}_外語證照獎勵申請書.pdf`;
 
       downloadBlob(blob, filename);
+      console.log('[PDF] download triggered');
     } catch (error) {
       console.error('PDF generation error:', error);
       alert(
         'PDF 產生失敗。\n錯誤訊息: ' +
-          (error instanceof Error ? error.message : String(error))
+        (error instanceof Error ? error.message : String(error))
       );
     } finally {
       setIsGenerating(false);
@@ -314,8 +282,16 @@ const App: React.FC = () => {
       const url = URL.createObjectURL(file);
       setScoreReportFile(file);
       setScoreReportUrl(url);
-      setFormData((prev) => ({ ...prev, scoreReportFilename: file.name }));
+      setFormData(prev => ({ ...prev, scoreReportFilename: file.name }));
     }
+  };
+
+  const clearFile = () => {
+    if (scoreReportUrl) URL.revokeObjectURL(scoreReportUrl);
+    setScoreReportFile(null);
+    setScoreReportUrl('');
+    setFormData(prev => ({ ...prev, scoreReportFilename: '' }));
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleFormatAddress = async () => {
@@ -332,38 +308,12 @@ const App: React.FC = () => {
       });
 
       const formatted = response.text?.trim();
-      if (formatted) {
-        setFormData((prev) => ({ ...prev, address: formatted }));
-      }
+      if (formatted) setFormData(prev => ({ ...prev, address: formatted }));
     } catch (error) {
       console.error('Address formatting error:', error);
     } finally {
       setIsFormattingAddress(false);
     }
-  };
-
-  const isFormValid = () => {
-    const requiredFields = [
-      formData.studentName,
-      formData.studentId,
-      formData.idNumber,
-      formData.department,
-      formData.phone,
-      formData.email,
-      formData.address,
-      formData.selectedExam,
-      formData.examDate,
-      formData.scoreReportFilename,
-    ];
-
-    const feeValid =
-      formData.selectedExam === '培力英檢(BESTEP)' ||
-      (formData.registrationFee !== '' && parseInt(formData.registrationFee, 10) > 0);
-
-    const otherValid =
-      formData.selectedExam !== '其他' || formData.otherExamName !== '';
-
-    return requiredFields.every((field) => field.trim() !== '') && feeValid && otherValid;
   };
 
   const togglePreview = () => {
@@ -378,11 +328,42 @@ const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const isFormValid = () => {
+    const requiredFields = [
+      formData.studentName, formData.studentId, formData.idNumber,
+      formData.department, formData.phone, formData.email,
+      formData.address, formData.selectedExam, formData.examDate,
+      formData.scoreReportFilename
+    ];
+
+    const feeValid =
+      formData.selectedExam === '培力英檢(BESTEP)' ||
+      (formData.registrationFee !== '' && parseInt(formData.registrationFee) > 0);
+
+    const otherValid =
+      formData.selectedExam !== '其他' || formData.otherExamName.trim() !== '';
+
+    return requiredFields.every(field => field.trim() !== '') && feeValid && otherValid;
+  };
+
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+
+    setFormData(prev => {
+      if (name === 'selectedExam') {
+        return {
+          ...prev,
+          selectedExam: value,
+          otherExamName: value === '其他' ? prev.otherExamName : '',
+          registrationFee: value === '培力英檢(BESTEP)' ? '' : prev.registrationFee,
+        };
+      }
+
+      return { ...prev, [name]: value };
+    });
+
     setShowError(false);
   };
 
@@ -396,9 +377,7 @@ const App: React.FC = () => {
             </div>
             <div className="hidden sm:block">
               <h1 className="text-xl md:text-2xl font-bold tracking-tight">明新科技大學</h1>
-              <p className="text-indigo-200 text-[10px] md:text-xs uppercase font-semibold tracking-widest">
-                雙語教育中心
-              </p>
+              <p className="text-indigo-200 text-[10px] md:text-xs uppercase font-semibold tracking-widest">雙語教育中心</p>
             </div>
           </div>
 
@@ -425,22 +404,11 @@ const App: React.FC = () => {
                 )}
               </button>
             )}
-
             <button
               onClick={togglePreview}
-              className={`${
-                isPreview ? 'bg-indigo-500 hover:bg-indigo-400' : 'bg-white hover:bg-slate-50'
-              } text-indigo-700 px-6 py-2.5 rounded-full font-bold transition-all flex items-center gap-2 shadow-md`}
+              className={`${isPreview ? 'bg-indigo-500 hover:bg-indigo-400' : 'bg-white hover:bg-slate-50'} text-indigo-700 px-6 py-2.5 rounded-full font-bold transition-all flex items-center gap-2 shadow-md`}
             >
-              {isPreview ? (
-                <>
-                  <ArrowLeft size={18} /> 返回修改
-                </>
-              ) : (
-                <>
-                  <FileCheck size={18} /> 預覽並檢查
-                </>
-              )}
+              {isPreview ? <><ArrowLeft size={18} /> 返回修改</> : <><FileCheck size={18} /> 預覽並檢查</>}
             </button>
           </div>
         </div>
@@ -454,9 +422,7 @@ const App: React.FC = () => {
                 <AlertCircle size={24} className="text-red-600 shrink-0" />
                 <div>
                   <p className="font-bold">資料尚未完整</p>
-                  <p className="text-sm opacity-90">
-                    請填寫所有標記 * 的欄位（培力英檢免填報名費）並上傳成績單 PDF。
-                  </p>
+                  <p className="text-sm opacity-90">請填寫所有標記 * 的欄位（培力英檢免填報名費）並上傳成績單 PDF。</p>
                 </div>
               </div>
             )}
@@ -468,31 +434,14 @@ const App: React.FC = () => {
                     <h2 className="text-xl font-bold flex items-center gap-3 text-indigo-700">
                       <User size={22} className="p-1 bg-indigo-50 rounded" /> 基本資料
                     </h2>
-                    <button
-                      onClick={clearForm}
-                      className="text-xs text-slate-400 hover:text-red-500 flex items-center gap-1"
-                    >
+                    <button onClick={clearForm} className="text-xs text-slate-400 hover:text-red-500 flex items-center gap-1">
                       <RotateCcw size={12} /> 清除
                     </button>
                   </div>
-
                   <div className="space-y-5">
-                    <FormField
-                      label="姓名"
-                      name="studentName"
-                      value={formData.studentName}
-                      onChange={handleInputChange}
-                      placeholder="請輸入姓名"
-                    />
-
+                    <FormField label="姓名" name="studentName" value={formData.studentName} onChange={handleInputChange} placeholder="請輸入姓名" />
                     <div className="grid grid-cols-2 gap-5">
-                      <FormField
-                        label="學號"
-                        name="studentId"
-                        value={formData.studentId}
-                        onChange={handleInputChange}
-                        placeholder="A112XXX"
-                      />
+                      <FormField label="學號" name="studentId" value={formData.studentId} onChange={handleInputChange} placeholder="A112XXX" />
                       <FormField
                         label="身分證字號"
                         name="idNumber"
@@ -502,14 +451,7 @@ const App: React.FC = () => {
                         tooltip="請輸入身分證字號，包含首位大寫英文字母。"
                       />
                     </div>
-
-                    <FormField
-                      label="系級"
-                      name="department"
-                      value={formData.department}
-                      onChange={handleInputChange}
-                      placeholder="例如：四幼四甲"
-                    />
+                    <FormField label="系級" name="department" value={formData.department} onChange={handleInputChange} placeholder="例如：四幼四甲" />
                   </div>
                 </section>
 
@@ -517,16 +459,9 @@ const App: React.FC = () => {
                   <h2 className="text-xl font-bold mb-6 flex items-center gap-3 text-indigo-700">
                     <Mail size={22} className="p-1 bg-indigo-50 rounded" /> 聯絡方式
                   </h2>
-
                   <div className="space-y-5">
                     <div className="grid grid-cols-2 gap-5">
-                      <FormField
-                        label="手機"
-                        name="phone"
-                        value={formData.phone}
-                        onChange={handleInputChange}
-                        placeholder="09xx..."
-                      />
+                      <FormField label="手機" name="phone" value={formData.phone} onChange={handleInputChange} placeholder="09xx..." />
                       <FormField
                         label="Email"
                         name="email"
@@ -536,30 +471,21 @@ const App: React.FC = () => {
                         tooltip="建議填寫學校信箱 (@must.edu.tw)。"
                       />
                     </div>
-
                     <div className="relative group">
                       <div className="flex justify-between items-end mb-2">
                         <div className="flex items-center gap-1">
-                          <label className="text-sm font-semibold text-slate-700 block">
-                            戶籍地址 *
-                          </label>
+                          <label className="text-sm font-semibold text-slate-700 block">戶籍地址 *</label>
                           <Tooltip text="請填寫與身分證背面完全相同的戶籍地址。" />
                         </div>
-
                         <button
                           onClick={handleFormatAddress}
                           disabled={isFormattingAddress || !formData.address}
                           className="text-xs flex items-center gap-1 px-3 py-1 bg-indigo-50 text-indigo-700 rounded-lg hover:bg-indigo-100 disabled:opacity-50 transition-colors font-bold"
                         >
-                          {isFormattingAddress ? (
-                            <Loader2 size={12} className="animate-spin" />
-                          ) : (
-                            <Sparkles size={12} />
-                          )}
+                          {isFormattingAddress ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
                           {isFormattingAddress ? '格式化中...' : 'AI 智能格式化'}
                         </button>
                       </div>
-
                       <textarea
                         name="address"
                         value={formData.address}
@@ -567,7 +493,6 @@ const App: React.FC = () => {
                         className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none h-24 resize-none transition-all"
                         placeholder="請輸入完整戶籍地址 (縣市、鄉鎮區、路街、號等)"
                       />
-
                       <div className="mt-1 flex items-center gap-1 text-[10px] text-slate-400">
                         <Info size={12} />
                         提示：點擊「智能格式化」可自動補齊地址格式
@@ -582,12 +507,9 @@ const App: React.FC = () => {
                   <h2 className="text-xl font-bold mb-6 flex items-center gap-3 text-indigo-700">
                     <BookOpen size={22} className="p-1 bg-indigo-50 rounded" /> 證照與報名費
                   </h2>
-
                   <div className="space-y-5">
                     <div>
-                      <label className="text-sm font-semibold text-slate-700 mb-2 block">
-                        證照種類 *
-                      </label>
+                      <label className="text-sm font-semibold text-slate-700 mb-2 block">證照種類 *</label>
                       <select
                         name="selectedExam"
                         value={formData.selectedExam}
@@ -595,44 +517,42 @@ const App: React.FC = () => {
                         className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
                       >
                         <option value="">請選擇...</option>
-                        {EXAM_OPTIONS.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
+                        {EXAM_OPTIONS.map(opt => (
+                          <option key={opt} value={opt}>{opt}</option>
                         ))}
                       </select>
+
+                      {formData.selectedExam === '其他' && (
+                        <div className="mt-4 animate-in">
+                          <FormField
+                            label="請填寫其他證照名稱"
+                            name="otherExamName"
+                            value={formData.otherExamName}
+                            onChange={handleInputChange}
+                            placeholder="例如：雅思 IELTS、劍橋英檢..."
+                          />
+                        </div>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-5">
-                      <FormField
-                        label="測驗日期"
-                        name="examDate"
-                        type="date"
-                        value={formData.examDate}
-                        onChange={handleInputChange}
-                      />
+                      <FormField label="測驗日期" name="examDate" type="date" value={formData.examDate} onChange={handleInputChange} />
                       <FormField
                         label="報名費"
                         name="registrationFee"
                         type="number"
                         value={formData.registrationFee}
                         onChange={handleInputChange}
-                        placeholder={formData.selectedExam === '培力英檢(BESTEP)' ? '免填' : '金額'}
+                        placeholder={formData.selectedExam === '培力英檢(BESTEP)' ? "免填" : "金額"}
                         disabled={formData.selectedExam === '培力英檢(BESTEP)'}
-                        tooltip={
-                          formData.selectedExam === '培力英檢(BESTEP)'
-                            ? '培力英檢無需填寫報名費。'
-                            : '請輸入實收報名費金額。'
-                        }
+                        tooltip={formData.selectedExam === '培力英檢(BESTEP)' ? "培力英檢無需填寫報名費。" : "請輸入實收報名費金額。"}
                       />
                     </div>
 
-                    {formData.registrationFee && formData.selectedExam !== '培力英檢(BESTEP)' && (
+                    {formData.registrationFee && (
                       <div className="p-3 bg-green-50 border border-green-100 rounded-xl text-green-800 text-xs flex items-center gap-2">
                         <Calculator size={14} />
-                        <span>
-                          自動計算報名費補助 (50%)：<b>${subsidyFromFee} 元</b>
-                        </span>
+                        <span>自動計算報名費補助 (50%)：<b>${subsidyFromFee} 元</b></span>
                       </div>
                     )}
 
@@ -640,31 +560,19 @@ const App: React.FC = () => {
                       <label className="block text-sm font-bold text-indigo-800 mb-3 flex items-center gap-2">
                         <FileUp size={20} /> 附件 PDF 上傳 *
                       </label>
-
                       {!formData.scoreReportFilename ? (
                         <label className="w-full flex flex-col items-center px-4 py-10 bg-white text-indigo-500 rounded-2xl border border-indigo-200 cursor-pointer hover:bg-indigo-50 transition-all">
                           <FileUp size={36} />
                           <span className="mt-4 font-bold">點擊上傳 PDF</span>
-                          <input
-                            type="file"
-                            className="hidden"
-                            accept=".pdf"
-                            ref={fileInputRef}
-                            onChange={handleFileChange}
-                          />
+                          <input type='file' className="hidden" accept=".pdf" ref={fileInputRef} onChange={handleFileChange} />
                         </label>
                       ) : (
                         <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-indigo-200">
                           <div className="flex items-center gap-3 truncate">
                             <CheckCircle2 className="text-green-600 shrink-0" size={24} />
-                            <span className="text-sm font-bold truncate">
-                              {formData.scoreReportFilename}
-                            </span>
+                            <span className="text-sm font-bold truncate">{formData.scoreReportFilename}</span>
                           </div>
-                          <button
-                            onClick={clearFile}
-                            className="p-2 text-red-400 hover:text-red-600"
-                          >
+                          <button onClick={clearFile} className="p-2 text-red-400 hover:text-red-600">
                             <X size={20} />
                           </button>
                         </div>
@@ -682,15 +590,12 @@ const App: React.FC = () => {
                       總計補助：${totalSubsidy} 元
                     </div>
                   </div>
-
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {CEF_LEVELS.map((level) => (
+                    {CEF_LEVELS.map(level => (
                       <label
                         key={level.id}
                         className={`flex items-center p-4 rounded-2xl border-2 cursor-pointer transition-all ${
-                          formData.selectedCefLevel === level.id
-                            ? 'bg-indigo-50 border-indigo-500'
-                            : 'border-slate-100'
+                          formData.selectedCefLevel === level.id ? 'bg-indigo-50 border-indigo-500' : 'border-slate-100'
                         }`}
                       >
                         <input
@@ -703,9 +608,7 @@ const App: React.FC = () => {
                         />
                         <div className="flex flex-col">
                           <span className="text-sm font-bold">{level.label}</span>
-                          {level.amount > 0 && (
-                            <span className="text-xs text-indigo-600">${level.amount}元</span>
-                          )}
+                          {level.amount > 0 && <span className="text-xs text-indigo-600">${level.amount}元</span>}
                         </div>
                       </label>
                     ))}
@@ -734,7 +637,6 @@ const App: React.FC = () => {
                   </>
                 )}
               </button>
-
               {isGenerating && (
                 <p className="mt-3 text-sm text-slate-500 animate-pulse">
                   正在捕捉頁面並合併附件，請稍候...
@@ -742,6 +644,7 @@ const App: React.FC = () => {
               )}
             </div>
 
+            {/* 螢幕預覽 */}
             <div ref={printContainerRef}>
               <FormPreview data={formData} scoreReportUrl={scoreReportUrl} />
             </div>
@@ -753,10 +656,7 @@ const App: React.FC = () => {
         <div className="max-w-5xl mx-auto flex justify-between items-center text-slate-500 text-sm">
           <p className="font-semibold">© 2025 RITA ZHONG</p>
           <div className="flex gap-4">
-            <button
-              onClick={togglePreview}
-              className="font-bold text-indigo-600 px-6 py-2 rounded-full border-2 border-indigo-600"
-            >
+            <button onClick={togglePreview} className="font-bold text-indigo-600 px-6 py-2 rounded-full border-2 border-indigo-600">
               {isPreview ? '← 修改' : '前往預覽 →'}
             </button>
           </div>
@@ -766,6 +666,7 @@ const App: React.FC = () => {
   );
 };
 
+// Tooltip Component
 const Tooltip = ({ text }: { text: string }) => (
   <div className="relative flex items-center group">
     <Info size={14} className="text-slate-400 cursor-help hover:text-indigo-500 transition-colors" />
@@ -780,9 +681,7 @@ interface FormFieldProps {
   label: string;
   name: string;
   value: string;
-  onChange: (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
-  ) => void;
+  onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => void;
   placeholder?: string;
   type?: string;
   disabled?: boolean;
@@ -794,10 +693,10 @@ const FormField: React.FC<FormFieldProps> = ({
   name,
   value,
   onChange,
-  placeholder = '',
-  type = 'text',
+  placeholder = "",
+  type = "text",
   disabled = false,
-  tooltip = '',
+  tooltip = ""
 }) => (
   <div className="relative group">
     <div className="flex items-center gap-1 mb-2">

@@ -36,7 +36,7 @@ const FormPreview: React.FC<FormPreviewProps> = ({ data, scoreReportUrl }) => {
           color: 'black',
         }}
       >
-        <div style={{ flex: '1 1 auto', minHeight: 0 }}>
+        <div style={{ flex: '0 0 auto' }}>
           {/* 日期 */}
           <div className="flex justify-end items-start mb-2">
             <div className="text-right font-medium text-[11px]">
@@ -302,27 +302,32 @@ const FormPreview: React.FC<FormPreviewProps> = ({ data, scoreReportUrl }) => {
               className="border-t border-dashed border-gray-300 text-indigo-800 print:text-black"
               style={{ marginTop: '6px' }}
             >
-              <div className="subsidy-line">
-                <span className="inline-flex items-center gap-2">
-                  <Calculator size={13} />
-                  <span className="font-bold">總補助額預估：</span>
-                </span>
+             <div
+  className="border-t border-dashed border-gray-300 text-indigo-800 print:text-black"
+  style={{ marginTop: '4px' }}
+>
+  <div className="subsidy-line">
+    <span className="subsidy-head">
+      <Calculator size={12} />
+      <span className="font-bold">總補助額預估：</span>
+    </span>
 
-                <span className="ml-2">
-                  報名費半額 ${feeHalf}
-                  {data.selectedCefLevel !== 'none'
-                    ? ` + 獎助金 $${currentLevelAmount}`
-                    : ' + 獎助金 $0'}
-                  {' = '}
-                  <span className="text-[12px] font-bold underline underline-offset-4 decoration-double">
-                    ${totalAmount}
-                  </span>{' '}
-                  元
-                </span>
-              </div>
-            </div>
+    <span className="subsidy-body">
+      報名費半額 ${feeHalf}
+      {data.selectedCefLevel !== 'none'
+        ? ` + 獎助金 $${currentLevelAmount}`
+        : ' + 獎助金 $0'}
+      {' = '}
+      <span className="text-[12px] font-bold underline underline-offset-2 decoration-double">
+        ${totalAmount}
+      </span>{' '}
+      元
+    </span>
+  </div>
+</div>
           </div>
         </div>
+      </div>
 
         {/* 簽名欄 */}
         <div style={{ flex: '0 0 auto', marginTop: '6px' }}>
@@ -358,16 +363,16 @@ const FormPreview: React.FC<FormPreviewProps> = ({ data, scoreReportUrl }) => {
             </thead>
 
             <tbody>
-              <tr>
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <td
-                    key={i}
-                    style={{
-                      height: '110px',
-                      borderRight: i < 2 ? '2px solid black' : 'none',
-                      position: 'relative',
-                    }}
-                  >
+  <tr>
+    {Array.from({ length: 3 }).map((_, i) => (
+      <td
+        key={i}
+        style={{
+          height: '96px',
+          borderRight: i < 2 ? '2px solid black' : 'none',
+          position: 'relative',
+        }}
+      >
                     <div
                       style={{
                         position: 'absolute',
